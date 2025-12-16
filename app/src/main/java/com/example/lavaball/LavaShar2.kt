@@ -1,6 +1,10 @@
 package com.example.lavaball
 
+import android.graphics.Bitmap
+import android.graphics.Paint
 import android.graphics.RuntimeShader
+import android.graphics.Shader
+import android.graphics.Typeface
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
@@ -8,7 +12,6 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -28,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,9 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.view.ViewCompat.animate
 import kotlinx.coroutines.launch
 
 const val LAVA_SHADER_SRC2 = """
@@ -85,6 +87,9 @@ uniform int shapeType;
 // 0 = sphere, 1 = metamorph, 2 = text
 
 uniform float shapeMorph; // 0..1
+
+// text
+uniform shader textSdf;
 
 const int MAX_PARTICLES = 64;
 
@@ -151,14 +156,6 @@ float particles(float2 uv, float t) {
     return acc;
 }
 
-float textMask(float2 uv) {
-    uv *= 1.5;
-    float h = smoothstep(0.1, 0.0, abs(uv.y));
-    float v1 = smoothstep(0.1, 0.0, abs(uv.x + 0.25));
-    float v2 = smoothstep(0.1, 0.0, abs(uv.x - 0.25));
-    return max(h, max(v1, v2)); // H-like shape
-}
-
 // ---------- main ----------
 half4 main(float2 fragCoord) {
     float2 uv = (fragCoord - iResolution * 0.5) / iResolution.y;
@@ -179,10 +176,19 @@ half4 main(float2 fragCoord) {
     dist += n * surfaceDistortion;
     dist += explosion * explosionPower * noise(uv * 6.0);
 
-	if (shapeType == 2) {
-	    float t = textMask(uv);
+    if (shapeType == 2) {
+        float2 textUv;
+        textUv.x = (uv.x + 0.4) / 0.8;
+        textUv.y = (uv.y + 0.2) / 0.4;
+
+        float textValue = 0.0;
+        if (textUv.x > 0.0 && textUv.x < 1.0 && textUv.y > 0.0 && textUv.y < 1.0) {
+            textValue = textSdf.eval(textUv * float2(512.0, 256.0)).a;
+        }
+
+        float t = smoothstep(0.4, 0.6, textValue);
 	    dist = mix(dist, 0.3, t * shapeMorph);
-	}
+    }
 
     float mask = smoothstep(r, r - edgeSoftness, dist);
 
@@ -221,6 +227,31 @@ fun LavaBall(
 		)
 	}
 
+	val textShader = remember(params.text, params.shapeType) {
+		if (params.shapeType != ShapeType.TEXT || params.text.isBlank()) {
+			return@remember null
+		}
+
+		val paint = Paint().apply {
+			color = android.graphics.Color.WHITE
+			textAlign = Paint.Align.CENTER
+			textSize = 96f // Large size for better quality
+			isAntiAlias = true
+			typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+		}
+
+		val textBitmap = Bitmap.createBitmap(512, 256, Bitmap.Config.ALPHA_8)
+		val canvas = android.graphics.Canvas(textBitmap)
+
+		val textBounds = android.graphics.Rect()
+		paint.getTextBounds(params.text, 0, params.text.length, textBounds)
+		val y = (textBitmap.height + textBounds.height()) / 2f
+
+		canvas.drawText(params.text, textBitmap.width / 2f, y, paint)
+
+		android.graphics.BitmapShader(textBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+	}
+
 	val time by rememberInfiniteTransition().animateFloat(
 		0f, 1000f,
 		infiniteRepeatable(tween(60000, easing = LinearEasing))
@@ -229,6 +260,8 @@ fun LavaBall(
 	Canvas(modifier) {
 		shader.setFloatUniform("iResolution", size.width, size.height)
 		shader.setFloatUniform("iTime", time)
+
+		textShader?.let { shader.setInputShader("textSdf", it) }
 
 		shader.setFloatUniform("radius", params.radius)
 		shader.setFloatUniform("surfaceDistortion", params.surfaceDistortion)
@@ -320,6 +353,18 @@ fun LavaBallEditor(
 				}
 			}
 		}
+		Spacer(Modifier.height(12.dp))
+
+		if (params.shapeType == ShapeType.TEXT) {
+			TextField(
+				value = params.text,
+				onValueChange = { onParamsChange(params.copy(text = it)) },
+				label = { Text("SDF Text") },
+				modifier = Modifier.fillMaxWidth()
+			)
+			Spacer(Modifier.height(12.dp))
+		}
+
 
 		Text("Orbit Type")
 		Row {
@@ -450,6 +495,7 @@ data class LavaBallParams(
 
 	val shapeType: ShapeType = ShapeType.SPHERE,
 	val shapeMorph: Float = 0f,
+	val text: String = "SDF",
 
 	val ballColor: Color = Color(0xFF220000),
 	val lavaColor: Color = Color(0xFFFF5A1F),
