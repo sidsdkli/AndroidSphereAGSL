@@ -208,6 +208,27 @@ object GlowingSpherePresets {
         glowIntensity = 1.9f,
     )
 
+    // Добавлен пресет для режима Liquid Glass
+    val LiquidGlassPreset = GlowingSphereParams(
+        rimColor = Color(0.8f, 0.9f, 1.0f, 1.0f), // Светло-голубой обод
+        coreColor = Color(0.5f, 0.7f, 1.0f, 0.5f), // Полупрозрачный синий центр
+        liquidColor = Color(0.8f, 0.9f, 1.0f, 0.8f), // Светло-голубая жидкость
+        radius = 0.4f,
+        rimPower = 3.0f,
+        rimThickness = 0.1f,
+        distortionStrength = 0.2f,
+        noiseScale = 4.0f,
+        transparency = 0.6f,
+        flowSpeed = 1.2f,
+        dripStrength = 0.7f,
+        dripSpeed = 1.0f,
+        gravityInfluence = 1.0f,
+        coreMode = 3, // Liquid Glass Mode
+        particleCount = 0f, // Частицы не используются в этом режиме
+        particleScale = 0f,
+        glowIntensity = 1.5f
+    )
+
     val all = listOf(
         "Icy Void" to ICY_VOID,
         "Inferno Lava" to INFERNO_LAVA,
@@ -219,5 +240,6 @@ object GlowingSpherePresets {
         "Galactic Storm" to GALACTIC_STORM,
         "Solar Flare" to SOLAR_FLARE,
         "Quantum Realm" to QUANTUM_REALM,
+        "Liquid Glass" to LiquidGlassPreset // Новый пресет
     )
 }

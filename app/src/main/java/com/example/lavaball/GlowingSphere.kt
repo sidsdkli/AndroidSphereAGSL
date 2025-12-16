@@ -486,6 +486,9 @@ fun SettingsBottomSheet(
     onClose: () -> Unit
 ) {
     ModalBottomSheet(
+	    containerColor = Color.Transparent,
+	    contentColor = Color.Transparent,
+	    scrimColor = Color.Transparent,
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
