@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.example.lavaball
 
 import android.graphics.RuntimeShader
@@ -19,8 +21,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -365,6 +370,7 @@ fun randomGlowingSphereParams(): GlowingSphereParams {
 fun GlowingSphereScreen() {
     var params by remember { mutableStateOf(randomGlowingSphereParams()) }
     var iTime by remember { mutableStateOf(0f) }
+    var isSheetVisible by remember { mutableStateOf(false) }
 
     // Попытка создать шейдер с обработкой ошибок компиляции
     val shader = remember {
@@ -375,7 +381,8 @@ fun GlowingSphereScreen() {
             null
         }
     }
-	val previousUniforms = remember { ShaderUniforms() }
+
+    val previousUniforms = remember { ShaderUniforms() }
 
     LaunchedEffect(Unit) {
         val startTime = withFrameNanos { it }
@@ -428,14 +435,47 @@ fun GlowingSphereScreen() {
             drawRect(ShaderBrush(shader))
         }
 
-        // Control Panel on the right, narrow and semi-transparent so the sphere remains visible
+        Button(
+            onClick = { isSheetVisible = true },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
+        ) {
+            Text("Настройки")
+        }
+
+        if (isSheetVisible) {
+            SettingsBottomSheet(
+                params = params,
+                onParamsChange = { params = it },
+                onRandomize = { params = randomGlowingSphereParams() },
+                onClose = { isSheetVisible = false }
+            )
+        }
+    }
+}
+
+@Composable
+fun SettingsBottomSheet(
+    params: GlowingSphereParams,
+    onParamsChange: (GlowingSphereParams) -> Unit,
+    onRandomize: () -> Unit,
+    onClose: () -> Unit
+) {
+    ModalBottomSheet(
+	    containerColor = Color.Transparent,
+	    contentColor = Color.Transparent,
+	    scrimColor = Color.Transparent,
+        onDismissRequest = onClose,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
         ControlPanel(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0f, 0f, 0f, 0.0f)),
+                .padding(16.dp),
             params = params,
-            onParamsChange = { params = it },
-            onRandomize = { params = randomGlowingSphereParams() }
+            onParamsChange = onParamsChange,
+            onRandomize = onRandomize
         )
     }
 }
