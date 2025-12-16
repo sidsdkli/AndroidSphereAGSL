@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -31,8 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
 
@@ -366,9 +365,16 @@ fun randomGlowingSphereParams(): GlowingSphereParams {
 fun GlowingSphereScreen() {
     var params by remember { mutableStateOf(randomGlowingSphereParams()) }
     var iTime by remember { mutableStateOf(0f) }
-    var iResolution by remember { mutableStateOf(IntSize(1, 1)) }
 
-    val shader = remember { RuntimeShader(GLOWING_SPHERE_SHADER) }
+    // Попытка создать шейдер с обработкой ошибок компиляции
+    val shader = remember {
+        try {
+            RuntimeShader(GLOWING_SPHERE_SHADER)
+        } catch (_: Exception) {
+            // Если компиляция шейдера не удалась — вернём null и покажем fallback
+            null
+        }
+    }
 
     LaunchedEffect(Unit) {
         val startTime = withFrameNanos { it }
@@ -379,47 +385,59 @@ fun GlowingSphereScreen() {
         }
     }
 
-    // Update shader uniforms every frame
-    shader.setFloatUniform("iResolution", iResolution.width.toFloat(), iResolution.height.toFloat())
-    shader.setFloatUniform("iTime", iTime)
-
-    // Colors
-    shader.setFloatUniform("rimColor", params.rimColor.red, params.rimColor.green, params.rimColor.blue, params.rimColor.alpha)
-    shader.setFloatUniform("coreColor", params.coreColor.red, params.coreColor.green, params.coreColor.blue, params.coreColor.alpha)
-    shader.setFloatUniform("liquidColor", params.liquidColor.red, params.liquidColor.green, params.liquidColor.blue, params.liquidColor.alpha)
-
-    // Sphere Parameters
-    shader.setFloatUniform("radius", params.radius)
-    shader.setFloatUniform("rimPower", params.rimPower)
-    shader.setFloatUniform("rimThickness", params.rimThickness)
-    shader.setFloatUniform("distortionStrength", params.distortionStrength)
-    shader.setFloatUniform("noiseScale", params.noiseScale)
-    shader.setFloatUniform("transparency", params.transparency)
-
-    // Animation & Physics
-    shader.setFloatUniform("flowSpeed", params.flowSpeed)
-    shader.setFloatUniform("dripStrength", params.dripStrength)
-    shader.setFloatUniform("dripSpeed", params.dripSpeed)
-    shader.setFloatUniform("gravityInfluence", params.gravityInfluence)
-
-    // Core Mode & Particles
-    shader.setIntUniform("coreMode", params.coreMode)
-    shader.setFloatUniform("particleCount", params.particleCount)
-    shader.setFloatUniform("particleScale", params.particleScale)
-    shader.setFloatUniform("glowIntensity", params.glowIntensity)
-
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         // Canvas with shader
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .onSizeChanged { newSize -> iResolution = newSize }
         ) {
+          // use actual canvas size here (in pixels)
+          val resX = size.width
+          val resY = size.height
+
+          if (shader == null) {
+            // Fallback: если шейдер не скомпилировался, нарисуем заливку и вернёмся
+            drawRect(color = Color(0xFF101010))
+            return@Canvas
+          }
+
+          // Update uniforms right before drawing so shader sees fresh values
+          shader.setFloatUniform("iResolution", resX, resY)
+          shader.setFloatUniform("iTime", iTime)
+
+          // Colors
+          shader.setFloatUniform("rimColor", params.rimColor.red, params.rimColor.green, params.rimColor.blue, params.rimColor.alpha)
+          shader.setFloatUniform("coreColor", params.coreColor.red, params.coreColor.green, params.coreColor.blue, params.coreColor.alpha)
+          shader.setFloatUniform("liquidColor", params.liquidColor.red, params.liquidColor.green, params.liquidColor.blue, params.liquidColor.alpha)
+
+          // Sphere Parameters
+          shader.setFloatUniform("radius", params.radius)
+          shader.setFloatUniform("rimPower", params.rimPower)
+          shader.setFloatUniform("rimThickness", params.rimThickness)
+          shader.setFloatUniform("distortionStrength", params.distortionStrength)
+          shader.setFloatUniform("noiseScale", params.noiseScale)
+          shader.setFloatUniform("transparency", params.transparency)
+
+          // Animation & Physics
+          shader.setFloatUniform("flowSpeed", params.flowSpeed)
+          shader.setFloatUniform("dripStrength", params.dripStrength)
+          shader.setFloatUniform("dripSpeed", params.dripSpeed)
+          shader.setFloatUniform("gravityInfluence", params.gravityInfluence)
+
+          // Core Mode & Particles
+          shader.setIntUniform("coreMode", params.coreMode)
+          shader.setFloatUniform("particleCount", params.particleCount)
+          shader.setFloatUniform("particleScale", params.particleScale)
+          shader.setFloatUniform("glowIntensity", params.glowIntensity)
+
             drawRect(ShaderBrush(shader))
         }
 
-        // Control Panel
+        // Control Panel on the right, narrow and semi-transparent so the sphere remains visible
         ControlPanel(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0f, 0f, 0f, 0.0f)),
             params = params,
             onParamsChange = { params = it },
             onRandomize = { params = randomGlowingSphereParams() }
@@ -429,13 +447,13 @@ fun GlowingSphereScreen() {
 
 @Composable
 fun ControlPanel(
+    modifier: Modifier = Modifier,
     params: GlowingSphereParams,
     onParamsChange: (GlowingSphereParams) -> Unit,
     onRandomize: () -> Unit
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = modifier
             .padding(16.dp)
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -636,4 +654,3 @@ fun ColorSliderGroup(label: String, color: Color, onChange: (Color) -> Unit) {
         Spacer(modifier = Modifier.height(8.dp))
     }
 }
-
