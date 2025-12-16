@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
 
@@ -521,6 +522,7 @@ fun PresetSwitcherButton(
     }
 }
 
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 fun SettingsBottomSheet(
     params: GlowingSphereParams,
@@ -690,6 +692,8 @@ fun ControlPanel(
         ) {
             Text("🎲 RANDOMIZE", color = Color.White)
         }
+	    // Добавляем кнопку для копирования настроек
+	    CopySettingsButton(params = params)
     }
 }
 
@@ -864,4 +868,40 @@ fun updateShaderUniforms(
 		shader.setFloatUniform("glowIntensity", current.glowIntensity)
 		previous.glowIntensity = current.glowIntensity
 	}
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+fun CopySettingsButton(params: GlowingSphereParams) {
+    val context = LocalContext.current
+    Button(onClick = {
+        val settingsString = """
+            GlowingSphereParams(
+                rimColor = Color(${params.rimColor.red}, ${params.rimColor.green}, ${params.rimColor.blue}, ${params.rimColor.alpha}),
+                coreColor = Color(${params.coreColor.red}, ${params.coreColor.green}, ${params.coreColor.blue}, ${params.coreColor.alpha}),
+                liquidColor = Color(${params.liquidColor.red}, ${params.liquidColor.green}, ${params.liquidColor.blue}, ${params.liquidColor.alpha}),
+                radius = ${params.radius}f,
+                rimPower = ${params.rimPower}f,
+                rimThickness = ${params.rimThickness}f,
+                distortionStrength = ${params.distortionStrength}f,
+                noiseScale = ${params.noiseScale}f,
+                transparency = ${params.transparency}f,
+                flowSpeed = ${params.flowSpeed}f,
+                dripStrength = ${params.dripStrength}f,
+                dripSpeed = ${params.dripSpeed}f,
+                gravityInfluence = ${params.gravityInfluence}f,
+                coreMode = ${params.coreMode},
+                particleCount = ${params.particleCount}f,
+                particleScale = ${params.particleScale}f,
+                glowIntensity = ${params.glowIntensity}f
+            )
+        """.trimIndent()
+
+        println(settingsString) // Вывод в консоль
+        //val clipboardManager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        //val clip = android.content.ClipData.newPlainText("GlowingSphereParams", settingsString)
+        //clipboardManager.setPrimaryClip(clip)
+    }) {
+        Text("Copy Settings")
+    }
 }

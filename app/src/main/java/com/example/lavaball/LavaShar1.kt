@@ -289,7 +289,7 @@ fun ControlsPanel(
 		}
 
 		// --- Mode Selection ---
-		Text("Core Mode: ${if(params.mode == 0) "Particles" else if (params.mode == 1) "Lava" else "Neon"}", fontSize = 14.sp)
+		Text("Core Mode: ${if(params.mode == 0) "Particles" else if (params.mode == 1) "Lava" else "Neon"}", fontSize = 12.sp)
 		Slider(
 			value = params.mode.toFloat(),
 			onValueChange = { onParamsChanged(params.copy(mode = it.roundToInt())) },
