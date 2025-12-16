@@ -229,7 +229,7 @@ object GlowingSpherePresets {
         glowIntensity = 1.5f
     )
 
-    val all = listOf(
+    val all = mapOf(
         "Icy Void" to ICY_VOID,
         "Inferno Lava" to INFERNO_LAVA,
         "Neon Portal" to NEON_PORTAL,

@@ -370,6 +370,7 @@ fun GlowingSphereScreen() {
     var params by remember { mutableStateOf(randomGlowingSphereParams()) }
     var iTime by remember { mutableStateOf(0f) }
     var isSheetVisible by remember { mutableStateOf(false) }
+    var currentPresetName by remember { mutableStateOf("Default") }
 
     // Попытка создать шейдер с обработкой ошибок компиляции
     val shader = remember {
@@ -392,85 +393,127 @@ fun GlowingSphereScreen() {
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        // Canvas with shader
-        Canvas(
+    Column(modifier = Modifier.fillMaxSize()) {
+
+        Box(
             modifier = Modifier
-                .fillMaxSize()
+	            .fillMaxSize()
+	            .background(Color.Black)
         ) {
-          // use actual canvas size here (in pixels)
-          val resX = size.width
-          val resY = size.height
-
-          if (shader == null) {
-            // Fallback: если шейдер не скомпилировался, нарисуем заливку и вернёмся
-            drawRect(color = Color(0xFF101010))
-            return@Canvas
-          }
-
-	        val currentUniforms = ShaderUniforms(
-		        iResolution = resX to resY,
-		        iTime = iTime,
-		        rimColor = params.rimColor,
-		        coreColor = params.coreColor,
-		        liquidColor = params.liquidColor,
-		        radius = params.radius,
-		        rimPower = params.rimPower,
-		        rimThickness = params.rimThickness,
-		        distortionStrength = params.distortionStrength,
-		        noiseScale = params.noiseScale,
-		        transparency = params.transparency,
-		        flowSpeed = params.flowSpeed,
-		        dripStrength = params.dripStrength,
-		        dripSpeed = params.dripSpeed,
-		        gravityInfluence = params.gravityInfluence,
-		        coreMode = params.coreMode,
-		        particleCount = params.particleCount,
-		        particleScale = params.particleScale,
-		        glowIntensity = params.glowIntensity
-	        )
-
-	        updateShaderUniforms(shader, currentUniforms, previousUniforms)
-            drawRect(ShaderBrush(shader))
-        }
-
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Button(
-                onClick = { isSheetVisible = true },
-                modifier = Modifier.weight(1f)
+	        PresetTitleBar(currentPresetName = currentPresetName)
+            // Canvas with shader
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
             ) {
-                Text("Настройки")
+              // use actual canvas size here (in pixels)
+              val resX = size.width
+              val resY = size.height
+
+              if (shader == null) {
+                // Fallback: если шейдер не скомпилировался, нарисуем заливку и вернёмся
+                drawRect(color = Color(0xFF101010))
+                return@Canvas
+              }
+
+		        val currentUniforms = ShaderUniforms(
+			        iResolution = resX to resY,
+			        iTime = iTime,
+			        rimColor = params.rimColor,
+			        coreColor = params.coreColor,
+			        liquidColor = params.liquidColor,
+			        radius = params.radius,
+			        rimPower = params.rimPower,
+			        rimThickness = params.rimThickness,
+			        distortionStrength = params.distortionStrength,
+			        noiseScale = params.noiseScale,
+			        transparency = params.transparency,
+			        flowSpeed = params.flowSpeed,
+			        dripStrength = params.dripStrength,
+			        dripSpeed = params.dripSpeed,
+			        gravityInfluence = params.gravityInfluence,
+			        coreMode = params.coreMode,
+			        particleCount = params.particleCount,
+			        particleScale = params.particleScale,
+			        glowIntensity = params.glowIntensity
+		        )
+
+		        updateShaderUniforms(shader, currentUniforms, previousUniforms)
+                drawRect(ShaderBrush(shader))
             }
 
-            PresetSwitcherButton(
-                onPresetChange = { params = it },
-                modifier = Modifier.weight(1f)
-            )
-        }
+            Row(
+                modifier = Modifier
+	                .align(Alignment.BottomCenter)
+	                .padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Button(
+                    onClick = { isSheetVisible = true },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Настройки")
+                }
 
-        if (isSheetVisible) {
-            SettingsBottomSheet(
-                params = params,
-                onParamsChange = { params = it },
-                onRandomize = { params = randomGlowingSphereParams() },
-                onClose = { isSheetVisible = false }
-            )
+                PresetSwitcherButton(
+                    onPresetChange = {
+                        params = it
+                        currentPresetName = GlowingSpherePresets.all.entries.find { entry -> entry.value == it }?.key ?: "Unknown"
+                    },
+	                currentPreset = params,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (isSheetVisible) {
+                SettingsBottomSheet(
+                    params = params,
+                    onParamsChange = { params = it },
+                    onRandomize = { params = randomGlowingSphereParams() },
+                    onClose = { isSheetVisible = false }
+                )
+            }
         }
     }
 }
 
 @Composable
+fun PresetTitleBar(currentPresetName: String) {
+    Box(
+        modifier = Modifier
+	        .fillMaxWidth()
+	        .background(Color.Black.copy(alpha = 0.1f))
+	        .padding(8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = currentPresetName,
+            color = Color.White,
+        )
+    }
+}
+
+@Composable
 fun PresetSwitcherButton(
-    onPresetChange: (GlowingSphereParams) -> Unit,
-    modifier: Modifier = Modifier
+	onPresetChange: (GlowingSphereParams) -> Unit,
+	modifier: Modifier = Modifier,
+	currentPreset: GlowingSphereParams
 ) {
     Button(
-        onClick = { onPresetChange(randomGlowingSphereParams()) },
+        onClick = {
+			var nextNum = 0
+	        for ((index, params) in GlowingSpherePresets.all.values.withIndex()) {
+		        if (currentPreset == params) {
+			        nextNum = index + 1
+		        }
+	        }
+	        if (nextNum >= GlowingSpherePresets.all.size){
+				nextNum = 0
+	        }
+			onPresetChange(
+				GlowingSpherePresets.all.values.toList()[nextNum]
+			)
+	  },
         modifier = modifier,
         colors = ButtonDefaults.buttonColors(containerColor = Color.Magenta)
     ) {
@@ -492,11 +535,13 @@ fun SettingsBottomSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+        Column(modifier = Modifier
+	        .fillMaxWidth()
+	        .padding(16.dp)) {
             ControlPanel(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
+	                .fillMaxWidth()
+	                .padding(16.dp),
                 params = params,
                 onParamsChange = onParamsChange,
                 onRandomize = onRandomize
@@ -514,8 +559,8 @@ fun ControlPanel(
 ) {
     Column(
         modifier = modifier
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+	        .padding(16.dp)
+	        .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("🌟 Glowing Dripping Sphere", color = Color.White)
@@ -527,8 +572,8 @@ fun ControlPanel(
                 Button(
                     onClick = { onParamsChange(preset) },
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(32.dp),
+	                    .fillMaxWidth()
+	                    .height(32.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color.DarkGray
                     )
