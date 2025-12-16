@@ -42,7 +42,9 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    LavaBall()
+	                LavaBall2()
+	                //LavaSphereScreen()
+                    //LavaBall()
                 }
             }
         }
