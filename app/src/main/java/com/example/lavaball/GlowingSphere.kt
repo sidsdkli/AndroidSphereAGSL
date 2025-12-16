@@ -375,6 +375,7 @@ fun GlowingSphereScreen() {
             null
         }
     }
+	val previousUniforms = remember { ShaderUniforms() }
 
     LaunchedEffect(Unit) {
         val startTime = withFrameNanos { it }
@@ -401,35 +402,29 @@ fun GlowingSphereScreen() {
             return@Canvas
           }
 
-          // Update uniforms right before drawing so shader sees fresh values
-          shader.setFloatUniform("iResolution", resX, resY)
-          shader.setFloatUniform("iTime", iTime)
+	        val currentUniforms = ShaderUniforms(
+		        iResolution = resX to resY,
+		        iTime = iTime,
+		        rimColor = params.rimColor,
+		        coreColor = params.coreColor,
+		        liquidColor = params.liquidColor,
+		        radius = params.radius,
+		        rimPower = params.rimPower,
+		        rimThickness = params.rimThickness,
+		        distortionStrength = params.distortionStrength,
+		        noiseScale = params.noiseScale,
+		        transparency = params.transparency,
+		        flowSpeed = params.flowSpeed,
+		        dripStrength = params.dripStrength,
+		        dripSpeed = params.dripSpeed,
+		        gravityInfluence = params.gravityInfluence,
+		        coreMode = params.coreMode,
+		        particleCount = params.particleCount,
+		        particleScale = params.particleScale,
+		        glowIntensity = params.glowIntensity
+	        )
 
-          // Colors
-          shader.setFloatUniform("rimColor", params.rimColor.red, params.rimColor.green, params.rimColor.blue, params.rimColor.alpha)
-          shader.setFloatUniform("coreColor", params.coreColor.red, params.coreColor.green, params.coreColor.blue, params.coreColor.alpha)
-          shader.setFloatUniform("liquidColor", params.liquidColor.red, params.liquidColor.green, params.liquidColor.blue, params.liquidColor.alpha)
-
-          // Sphere Parameters
-          shader.setFloatUniform("radius", params.radius)
-          shader.setFloatUniform("rimPower", params.rimPower)
-          shader.setFloatUniform("rimThickness", params.rimThickness)
-          shader.setFloatUniform("distortionStrength", params.distortionStrength)
-          shader.setFloatUniform("noiseScale", params.noiseScale)
-          shader.setFloatUniform("transparency", params.transparency)
-
-          // Animation & Physics
-          shader.setFloatUniform("flowSpeed", params.flowSpeed)
-          shader.setFloatUniform("dripStrength", params.dripStrength)
-          shader.setFloatUniform("dripSpeed", params.dripSpeed)
-          shader.setFloatUniform("gravityInfluence", params.gravityInfluence)
-
-          // Core Mode & Particles
-          shader.setIntUniform("coreMode", params.coreMode)
-          shader.setFloatUniform("particleCount", params.particleCount)
-          shader.setFloatUniform("particleScale", params.particleScale)
-          shader.setFloatUniform("glowIntensity", params.glowIntensity)
-
+	        updateShaderUniforms(shader, currentUniforms, previousUniforms)
             drawRect(ShaderBrush(shader))
         }
 
@@ -653,4 +648,110 @@ fun ColorSliderGroup(label: String, color: Color, onChange: (Color) -> Unit) {
 
         Spacer(modifier = Modifier.height(8.dp))
     }
+}
+
+data class ShaderUniforms(
+	var iResolution: Pair<Float, Float> = 0f to 0f,
+	var iTime: Float = 0f,
+	var rimColor: Color = Color.Black,
+	var coreColor: Color = Color.Black,
+	var liquidColor: Color = Color.Black,
+	var radius: Float = 0f,
+	var rimPower: Float = 0f,
+	var rimThickness: Float = 0f,
+	var distortionStrength: Float = 0f,
+	var noiseScale: Float = 0f,
+	var transparency: Float = 0f,
+	var flowSpeed: Float = 0f,
+	var dripStrength: Float = 0f,
+	var dripSpeed: Float = 0f,
+	var gravityInfluence: Float = 0f,
+	var coreMode: Int = 0,
+	var particleCount: Float = 0f,
+	var particleScale: Float = 0f,
+	var glowIntensity: Float = 0f
+)
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+fun updateShaderUniforms(
+	shader: RuntimeShader,
+	current: ShaderUniforms,
+	previous: ShaderUniforms
+) {
+	if (current.iResolution != previous.iResolution) {
+		shader.setFloatUniform("iResolution", current.iResolution.first, current.iResolution.second)
+		previous.iResolution = current.iResolution
+	}
+	if (current.iTime != previous.iTime) {
+		shader.setFloatUniform("iTime", current.iTime)
+		previous.iTime = current.iTime
+	}
+	if (current.rimColor != previous.rimColor) {
+		shader.setFloatUniform("rimColor", current.rimColor.red, current.rimColor.green, current.rimColor.blue, current.rimColor.alpha)
+		previous.rimColor = current.rimColor
+	}
+	if (current.coreColor != previous.coreColor) {
+		shader.setFloatUniform("coreColor", current.coreColor.red, current.coreColor.green, current.coreColor.blue, current.coreColor.alpha)
+		previous.coreColor = current.coreColor
+	}
+	if (current.liquidColor != previous.liquidColor) {
+		shader.setFloatUniform("liquidColor", current.liquidColor.red, current.liquidColor.green, current.liquidColor.blue, current.liquidColor.alpha)
+		previous.liquidColor = current.liquidColor
+	}
+	if (current.radius != previous.radius) {
+		shader.setFloatUniform("radius", current.radius)
+		previous.radius = current.radius
+	}
+	if (current.rimPower != previous.rimPower) {
+		shader.setFloatUniform("rimPower", current.rimPower)
+		previous.rimPower = current.rimPower
+	}
+	if (current.rimThickness != previous.rimThickness) {
+		shader.setFloatUniform("rimThickness", current.rimThickness)
+		previous.rimThickness = current.rimThickness
+	}
+	if (current.distortionStrength != previous.distortionStrength) {
+		shader.setFloatUniform("distortionStrength", current.distortionStrength)
+		previous.distortionStrength = current.distortionStrength
+	}
+	if (current.noiseScale != previous.noiseScale) {
+		shader.setFloatUniform("noiseScale", current.noiseScale)
+		previous.noiseScale = current.noiseScale
+	}
+	if (current.transparency != previous.transparency) {
+		shader.setFloatUniform("transparency", current.transparency)
+		previous.transparency = current.transparency
+	}
+	if (current.flowSpeed != previous.flowSpeed) {
+		shader.setFloatUniform("flowSpeed", current.flowSpeed)
+		previous.flowSpeed = current.flowSpeed
+	}
+	if (current.dripStrength != previous.dripStrength) {
+		shader.setFloatUniform("dripStrength", current.dripStrength)
+		previous.dripStrength = current.dripStrength
+	}
+	if (current.dripSpeed != previous.dripSpeed) {
+		shader.setFloatUniform("dripSpeed", current.dripSpeed)
+		previous.dripSpeed = current.dripSpeed
+	}
+	if (current.gravityInfluence != previous.gravityInfluence) {
+		shader.setFloatUniform("gravityInfluence", current.gravityInfluence)
+		previous.gravityInfluence = current.gravityInfluence
+	}
+	if (current.coreMode != previous.coreMode) {
+		shader.setIntUniform("coreMode", current.coreMode)
+		previous.coreMode = current.coreMode
+	}
+	if (current.particleCount != previous.particleCount) {
+		shader.setFloatUniform("particleCount", current.particleCount)
+		previous.particleCount = current.particleCount
+	}
+	if (current.particleScale != previous.particleScale) {
+		shader.setFloatUniform("particleScale", current.particleScale)
+		previous.particleScale = current.particleScale
+	}
+	if (current.glowIntensity != previous.glowIntensity) {
+		shader.setFloatUniform("glowIntensity", current.glowIntensity)
+		previous.glowIntensity = current.glowIntensity
+	}
 }
