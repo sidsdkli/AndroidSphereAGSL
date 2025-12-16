@@ -80,6 +80,12 @@ uniform float explosionPower;
 // center
 uniform int centerType;
 
+// shape
+uniform int shapeType;
+// 0 = sphere, 1 = metamorph, 2 = text
+
+uniform float shapeMorph; // 0..1
+
 const int MAX_PARTICLES = 64;
 
 // ---------- noise ----------
@@ -145,10 +151,23 @@ float particles(float2 uv, float t) {
     return acc;
 }
 
+float textMask(float2 uv) {
+    uv *= 1.5;
+    float h = smoothstep(0.1, 0.0, abs(uv.y));
+    float v1 = smoothstep(0.1, 0.0, abs(uv.x + 0.25));
+    float v2 = smoothstep(0.1, 0.0, abs(uv.x - 0.25));
+    return max(h, max(v1, v2)); // H-like shape
+}
+
 // ---------- main ----------
 half4 main(float2 fragCoord) {
     float2 uv = (fragCoord - iResolution * 0.5) / iResolution.y;
     float dist = length(uv);
+
+	// metamorph distortion
+	if (shapeType == 1) {
+	    dist += fbm(uv * 4.0 + iTime) * 0.12 * shapeMorph;
+	}
 
     float pulse = sin(iTime * 2.0) * pulseStrength;
     float r = radius + pulse;
@@ -159,6 +178,11 @@ half4 main(float2 fragCoord) {
     float n = fbm(ruv * noiseScale + iTime * noiseSpeed);
     dist += n * surfaceDistortion;
     dist += explosion * explosionPower * noise(uv * 6.0);
+
+	if (shapeType == 2) {
+	    float t = textMask(uv);
+	    dist = mix(dist, 0.3, t * shapeMorph);
+	}
 
     float mask = smoothstep(r, r - edgeSoftness, dist);
 
@@ -233,6 +257,9 @@ fun LavaBall(
 			params.lavaHighlightColor.toFloatArray()
 		)
 
+		shader.setIntUniform("shapeType", params.shapeType.id)
+		shader.setFloatUniform("shapeMorph", params.shapeMorph)
+
 		drawRect(ShaderBrush(shader))
 	}
 }
@@ -259,6 +286,7 @@ fun LavaBallEditor(
 	onParamsChange: (LavaBallParams) -> Unit,
 	onExplode: () -> Unit
 ) {
+
 	Column(
 		Modifier.verticalScroll(rememberScrollState()).padding(16.dp)
 	) {
@@ -268,6 +296,29 @@ fun LavaBallEditor(
 
 		ParamSlider("Glow", params.glowIntensity, 0f..3f) {
 			onParamsChange(params.copy(glowIntensity = it))
+		}
+
+		ParamSlider("Radius", params.radius, 0.2f..0.6f) {
+			onParamsChange(params.copy(radius = it))
+		}
+
+		Text("Shape Type")
+		Row {
+			ShapeType.entries.forEach {
+				Button(
+					onClick = {
+						onParamsChange(
+							params.copy(
+								shapeType = it,
+								shapeMorph = if (it == ShapeType.SPHERE) 0f else 1f
+							)
+						)
+					},
+					modifier = Modifier.padding(4.dp)
+				) {
+					Text(it.name)
+				}
+			}
 		}
 
 		Text("Orbit Type")
@@ -287,6 +338,20 @@ fun LavaBallEditor(
 		) {
 			Text("💥 EXPLODE")
 		}
+
+		Button(onClick = {
+			val (ball, lava, highlight) = randomLavaColors()
+			onParamsChange(
+				params.copy(
+					ballColor = ball,
+					lavaColor = lava,
+					lavaHighlightColor = highlight
+				)
+			)
+		}) {
+			Text("🎨 Random Colors")
+		}
+
 	}
 }
 suspend fun triggerExplosion(explosion: Animatable<Float, AnimationVector1D>) {
@@ -307,10 +372,21 @@ fun LavaBallScreen() {
 	var params by remember { mutableStateOf(LavaBallParams()) }
 	val explosion = remember { Animatable(0f) }
 	val scope = rememberCoroutineScope()
+	val shapeMorph = remember { Animatable(0f) }
+
+	LaunchedEffect(params.shapeType) {
+		shapeMorph.animateTo(
+			if (params.shapeType == ShapeType.SPHERE) 0f else 1f,
+			animationSpec = tween(800, easing = LinearOutSlowInEasing)
+		)
+	}
 
 	Box {
 		LavaBall(
-			params = params.copy(explosion = explosion.value),
+			params = params.copy(
+				explosion = explosion.value,
+				shapeMorph = shapeMorph.value
+			),
 			modifier = Modifier.fillMaxSize()
 		)
 
@@ -326,14 +402,31 @@ fun LavaBallScreen() {
 	}
 }
 
-enum class OrbitType(val id: Int) {
-	CIRCLE(0),
-	ELLIPSE(1),
-	SPIRAL(2)
+enum class ShapeType(val id: Int) {
+	SPHERE(0),
+	METAMORPH(1),
+	TEXT(2)
+}
+
+fun randomLavaColors(): Triple<Color, Color, Color> {
+	val r = kotlin.random.Random(System.nanoTime())
+
+	val lava = Color(
+		red = r.nextFloat().coerceIn(0.6f, 1f),
+		green = r.nextFloat().coerceIn(0.2f, 0.6f),
+		blue = r.nextFloat().coerceIn(0f, 0.2f),
+		alpha = 1f
+	)
+
+	val highlight = Color.White.copy(alpha = 1f)
+	val ball = Color.Black.copy(alpha = 1f)
+
+	return Triple(ball, lava, highlight)
 }
 
 data class LavaBallParams(
 	val radius: Float = 0.35f,
+
 	val surfaceDistortion: Float = 0.08f,
 	val edgeSoftness: Float = 0.05f,
 
@@ -355,8 +448,14 @@ data class LavaBallParams(
 
 	val centerType: Int = 1,
 
+	val shapeType: ShapeType = ShapeType.SPHERE,
+	val shapeMorph: Float = 0f,
+
 	val ballColor: Color = Color(0xFF220000),
 	val lavaColor: Color = Color(0xFFFF5A1F),
 	val lavaHighlightColor: Color = Color(0xFFFFD27D)
 )
 
+enum class OrbitType(val id: Int) {
+	CIRCLE(0), ELLIPSE(1), SPIRAL(2)
+}
