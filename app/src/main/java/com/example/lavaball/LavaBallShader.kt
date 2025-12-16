@@ -9,6 +9,10 @@ const val LAVA_SHADER_SRC = """
     uniform float distortion;
     uniform float particleCount;
     uniform float particleSpeed;
+    uniform float glowIntensity;
+    uniform float particleSize;
+    uniform float surfaceSpeed;
+
 
     // 2D Random function - pseudo-random value from a 2D vector
     float random(vec2 st) {
@@ -71,7 +75,7 @@ const val LAVA_SHADER_SRC = """
         vec3 col = vec3(0.0);
         if (distToSphere < 0.0) {
             // Use another layer of noise for the lava texture itself.
-            vec2 lavaNoiseCoord = uv * noiseScale * 2.0 + vec2(iTime * 0.2);
+            vec2 lavaNoiseCoord = uv * noiseScale * 2.0 + vec2(iTime * 0.2 * surfaceSpeed);
             float lavaNoise = fbm(lavaNoiseCoord);
 
             // Mix the two main colors based on the noise value.
@@ -79,7 +83,7 @@ const val LAVA_SHADER_SRC = """
 
             // Add a glowing core effect based on the distance from the center.
             float glow = 1.0 - smoothstep(0.0, sphereRadius, length(uv));
-            col = mix(surfaceColor, lavaColor.rgb, glow * 0.5);
+            col = mix(surfaceColor, lavaColor.rgb, glow * glowIntensity);
 
             // Apply a soft fade at the distorted edges for a hazy/blurry effect.
             float edgeSoftness = 0.02;
@@ -102,10 +106,10 @@ const val LAVA_SHADER_SRC = """
             vec2 particlePos = vec2(cos(particleAngle), sin(particleAngle)) * particleDist;
 
             // Draw the particle using its own SDF.
-            float distToParticle = sdCircle(originalUv - particlePos, 0.015);
+            float distToParticle = sdCircle(originalUv - particlePos, particleSize);
 
             // Add the particle's glow to the final color.
-            float particleGlow = smoothstep(0.015, 0.0, distToParticle);
+            float particleGlow = smoothstep(particleSize, 0.0, distToParticle);
             col += vec3(particleGlow) * lavaColor.rgb * 1.5;
         }
 

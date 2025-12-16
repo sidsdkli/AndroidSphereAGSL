@@ -63,6 +63,9 @@ fun LavaBall() {
     var distortion by remember { mutableStateOf(0.2f) }
     var particleCount by remember { mutableStateOf(20.0f) }
     var particleSpeed by remember { mutableStateOf(0.4f) }
+    var glowIntensity by remember { mutableStateOf(0.5f) }
+    var particleSize by remember { mutableStateOf(0.015f) }
+    var surfaceSpeed by remember { mutableStateOf(1.0f) }
 
     LaunchedEffect(Unit) {
         val startTime = withFrameNanos { it }
@@ -81,6 +84,9 @@ fun LavaBall() {
     shader.setFloatUniform("distortion", distortion)
     shader.setFloatUniform("particleCount", particleCount)
     shader.setFloatUniform("particleSpeed", particleSpeed)
+    shader.setFloatUniform("glowIntensity", glowIntensity)
+    shader.setFloatUniform("particleSize", particleSize)
+    shader.setFloatUniform("surfaceSpeed", surfaceSpeed)
 
     Column(modifier = Modifier.fillMaxSize()) {
         Canvas(
@@ -99,6 +105,9 @@ fun LavaBall() {
             SliderRow("Distortion", distortion, { distortion = it }, 0f..1f)
             SliderRow("Particle Count", particleCount, { particleCount = it }, 0f..50f)
             SliderRow("Particle Speed", particleSpeed, { particleSpeed = it }, 0f..2f)
+            SliderRow("Glow Intensity", glowIntensity, { glowIntensity = it }, 0f..2f)
+            SliderRow("Particle Size", particleSize, { particleSize = it }, 0.001f..0.05f)
+            SliderRow("Surface Speed", surfaceSpeed, { surfaceSpeed = it }, 0f..2f)
         }
     }
 }
