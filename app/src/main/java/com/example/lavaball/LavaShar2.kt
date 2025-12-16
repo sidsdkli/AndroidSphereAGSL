@@ -3,22 +3,48 @@ package com.example.lavaball
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.view.ViewCompat.animate
+import kotlinx.coroutines.launch
 
 const val LAVA_SHADER_SRC2 = """
-    // AGSL Lava Ball Shader
-// Compatible with RuntimeShader
+// ===== LavaBall AGSL =====
 
 uniform float2 iResolution;
 uniform float iTime;
@@ -45,14 +71,20 @@ uniform float energyLevel;
 uniform int particleCount;
 uniform float particleSize;
 uniform float particleSpeed;
+uniform int orbitType;
+
+// explosion
+uniform float explosion;
+uniform float explosionPower;
 
 // center
-uniform int centerType; // 0 - particles, 1 - lava, 2 - neon
+uniform int centerType;
 
-// ------------------------------------------
+const int MAX_PARTICLES = 64;
 
+// ---------- noise ----------
 float hash(float n) {
-    return fract(sin(n) * 43758.5453);
+    return fract(sin(n) * 43758.5453123);
 }
 
 float noise(float2 p) {
@@ -65,48 +97,55 @@ float noise(float2 p) {
     float d = hash(i.x + 1.0 + (i.y + 1.0) * 57.0);
 
     float2 u = f * f * (3.0 - 2.0 * f);
+
     return mix(a, b, u.x) +
            (c - a) * u.y * (1.0 - u.x) +
            (d - b) * u.x * u.y;
 }
 
 float fbm(float2 p) {
-    float value = 0.0;
-    float amp = 0.5;
+    float v = 0.0;
+    float a = 0.5;
     for (int i = 0; i < 5; i++) {
-        value += amp * noise(p);
+        v += a * noise(p);
         p *= 2.0;
-        amp *= 0.5;
+        a *= 0.5;
     }
-    return value;
+    return v;
 }
 
-// ------------------------------------------
+// ---------- orbit ----------
+float2 orbitPos(float angle, float r) {
+    if (orbitType == 1) {
+        return float2(cos(angle) * r * 1.4, sin(angle) * r * 0.8);
+    }
+    if (orbitType == 2) {
+        float sr = r + angle * 0.03;
+        return float2(cos(angle) * sr, sin(angle) * sr);
+    }
+    return float2(cos(angle) * r, sin(angle) * r);
+}
 
-const int MAX_PARTICLES = 64;
-
-float particleRing(float2 uv, float t) {
+float particles(float2 uv, float t) {
     float acc = 0.0;
-
     for (int i = 0; i < MAX_PARTICLES; i++) {
         if (i >= particleCount) break;
 
         float fi = float(i);
-        float angle =
-            fi * 6.2831853 / float(particleCount)
-            + t * particleSpeed * (0.5 + hash(fi));
+        float a = fi * 6.2831853 / float(particleCount)
+                + t * particleSpeed * (0.6 + hash(fi));
 
-        float r = radius * (1.2 + hash(fi));
-        float2 pos = float2(cos(angle), sin(angle)) * r;
+        float r = radius * (1.3 + hash(fi))
+                + explosion * explosionPower * hash(fi + 12.0);
 
+        float2 pos = orbitPos(a, r);
         float d = length(uv - pos);
         acc += smoothstep(particleSize, 0.0, d);
     }
     return acc;
 }
 
-// ------------------------------------------
-
+// ---------- main ----------
 half4 main(float2 fragCoord) {
     float2 uv = (fragCoord - iResolution * 0.5) / iResolution.y;
     float dist = length(uv);
@@ -114,90 +153,43 @@ half4 main(float2 fragCoord) {
     float pulse = sin(iTime * 2.0) * pulseStrength;
     float r = radius + pulse;
 
-    // rotation
-    float angle = atan(uv.y, uv.x);
-    float rot = angle + iTime * rotationSpeed;
-    float2 ruv = float2(cos(rot), sin(rot)) * dist;
+    float angle = atan(uv.y, uv.x) + iTime * rotationSpeed;
+    float2 ruv = float2(cos(angle), sin(angle)) * dist;
 
-    // lava noise
     float n = fbm(ruv * noiseScale + iTime * noiseSpeed);
-    float distortion = n * surfaceDistortion;
+    dist += n * surfaceDistortion;
+    dist += explosion * explosionPower * noise(uv * 6.0);
 
-    float mask = smoothstep(r, r - edgeSoftness, dist + distortion);
+    float mask = smoothstep(r, r - edgeSoftness, dist);
 
-    // lava color
     float lavaMix = smoothstep(0.3, 0.8, n);
     float4 lava = mix(lavaColor, lavaHighlightColor, lavaMix);
-
     float4 color = mix(lava, ballColor, 0.4);
 
-    // center types
     if (centerType == 0) {
-        float c = fbm(uv * 6.0 + iTime * 2.0);
-        color += lavaHighlightColor * smoothstep(0.3, 0.0, dist) * c;
+        color += lavaHighlightColor * fbm(uv * 6.0) * smoothstep(0.3, 0.0, dist);
     } else if (centerType == 1) {
-        float core = fbm(uv * 10.0 - iTime * 3.0);
-        color += lavaColor * smoothstep(0.35, 0.0, dist) * core;
-    } else if (centerType == 2) {
-        float neon = smoothstep(0.25, 0.0, dist);
-        color += lavaHighlightColor * neon * 2.0;
+        color += lavaColor * fbm(uv * 10.0) * smoothstep(0.35, 0.0, dist);
+    } else {
+        color += lavaHighlightColor * smoothstep(0.25, 0.0, dist) * 2.0;
     }
 
-    // particles
-    float particles = particleRing(uv, iTime);
-    color += lavaHighlightColor * particles;
-
-    // glow
-    float glow = smoothstep(r * 1.3, r, dist);
-    color += lavaHighlightColor * glow * glowIntensity;
+    color += lavaHighlightColor * particles(uv, iTime);
+    color += lavaHighlightColor * smoothstep(r * 1.4, r, dist) * glowIntensity;
 
     color *= mask * energyLevel;
+    color *= 1.0 + explosion * 1.5;
 
     return half4(color);
 }
 
 """
 
-data class LavaBallParams(
-	val radius: Float = 0.35f,
-	val surfaceDistortion: Float = 0.08f,
-	val edgeSoftness: Float = 0.05f,
-	val noiseScale: Float = 3.5f,
-	val noiseSpeed: Float = 0.6f,
-	val rotationSpeed: Float = 0.4f,
-	val pulseStrength: Float = 0.02f,
-	val glowIntensity: Float = 1.2f,
-	val energyLevel: Float = 1f,
-
-	val particleCount: Int = 24,
-	val particleSize: Float = 0.03f,
-	val particleSpeed: Float = 1.2f,
-
-	val centerType: Int = 1,
-
-	val ballColor: Color = Color(0xFF220000),
-	val lavaColor: Color = Color(0xFFFF5A1F),
-	val lavaHighlightColor: Color = Color(0xFFFFD27D)
-)
-
-fun randomLavaBall(): LavaBallParams {
-	val r = kotlin.random.Random(System.nanoTime())
-	return LavaBallParams(
-		noiseScale = r.nextFloat() * 5f + 2f,
-		noiseSpeed = r.nextFloat() * 1.5f,
-		rotationSpeed = r.nextFloat(),
-		pulseStrength = r.nextFloat() * 0.04f,
-		glowIntensity = r.nextFloat() * 2f,
-		particleCount = r.nextInt(12, 48),
-		centerType = r.nextInt(0, 3)
-	)
-}
-
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-fun LavaBall2(
-	modifier: Modifier = Modifier,
-	params: LavaBallParams = randomLavaBall()
+fun LavaBall(
+	params: LavaBallParams,
+	modifier: Modifier = Modifier
 ) {
 	val shader = remember {
 		RuntimeShader(
@@ -206,11 +198,8 @@ fun LavaBall2(
 	}
 
 	val time by rememberInfiniteTransition().animateFloat(
-		initialValue = 0f,
-		targetValue = 1000f,
-		animationSpec = infiniteRepeatable(
-			animation = tween(60000, easing = LinearEasing)
-		)
+		0f, 1000f,
+		infiniteRepeatable(tween(60000, easing = LinearEasing))
 	)
 
 	Canvas(modifier) {
@@ -227,23 +216,147 @@ fun LavaBall2(
 		shader.setFloatUniform("glowIntensity", params.glowIntensity)
 		shader.setFloatUniform("energyLevel", params.energyLevel)
 
-		shader.setIntUniform("particleCount", params.particleCount)
+		shader.setIntUniform("particleCount", params.particleCount.coerceIn(1, 64))
 		shader.setFloatUniform("particleSize", params.particleSize)
 		shader.setFloatUniform("particleSpeed", params.particleSpeed)
+		shader.setIntUniform("orbitType", params.orbitType.id)
+
+		shader.setFloatUniform("explosion", params.explosion)
+		shader.setFloatUniform("explosionPower", params.explosionPower)
 
 		shader.setIntUniform("centerType", params.centerType)
 
-		shader.setFloatUniform("ballColor", params.ballColor.toArgbFloatArray())
-		shader.setFloatUniform("lavaColor", params.lavaColor.toArgbFloatArray())
+		shader.setFloatUniform("ballColor", params.ballColor.toFloatArray())
+		shader.setFloatUniform("lavaColor", params.lavaColor.toFloatArray())
 		shader.setFloatUniform(
 			"lavaHighlightColor",
-			params.lavaHighlightColor.toArgbFloatArray()
+			params.lavaHighlightColor.toFloatArray()
 		)
 
-		drawRect(brush = ShaderBrush(shader))
+		drawRect(ShaderBrush(shader))
 	}
 }
 
-fun Color.toArgbFloatArray() =
+fun Color.toFloatArray() =
 	floatArrayOf(red, green, blue, alpha)
+
+@Composable
+fun ParamSlider(
+	name: String,
+	value: Float,
+	range: ClosedFloatingPointRange<Float>,
+	onChange: (Float) -> Unit
+) {
+	Column {
+		Text("$name: ${"%.2f".format(value)}")
+		Slider(value, onChange, valueRange = range)
+	}
+}
+
+@Composable
+fun LavaBallEditor(
+	params: LavaBallParams,
+	onParamsChange: (LavaBallParams) -> Unit,
+	onExplode: () -> Unit
+) {
+	Column(
+		Modifier.verticalScroll(rememberScrollState()).padding(16.dp)
+	) {
+		ParamSlider("Noise", params.noiseScale, 1f..8f) {
+			onParamsChange(params.copy(noiseScale = it))
+		}
+
+		ParamSlider("Glow", params.glowIntensity, 0f..3f) {
+			onParamsChange(params.copy(glowIntensity = it))
+		}
+
+		Text("Orbit Type")
+		Row {
+			OrbitType.values().forEach {
+				Button(onClick = {
+					onParamsChange(params.copy(orbitType = it))
+				}) { Text(it.name) }
+			}
+		}
+
+		Spacer(Modifier.height(12.dp))
+
+		Button(
+			onClick = onExplode,
+			colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
+		) {
+			Text("💥 EXPLODE")
+		}
+	}
+}
+suspend fun triggerExplosion(explosion: Animatable<Float, AnimationVector1D>) {
+	explosion.snapTo(0f)
+	explosion.animateTo(
+		targetValue = 1f,
+		animationSpec = tween(400, easing = FastOutLinearInEasing)
+	)
+	explosion.animateTo(
+		targetValue = 0f,
+		animationSpec = tween(800, easing = LinearOutSlowInEasing)
+	)
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+fun LavaBallScreen() {
+	var params by remember { mutableStateOf(LavaBallParams()) }
+	val explosion = remember { Animatable(0f) }
+	val scope = rememberCoroutineScope()
+
+	Box {
+		LavaBall(
+			params = params.copy(explosion = explosion.value),
+			modifier = Modifier.fillMaxSize()
+		)
+
+		LavaBallEditor(
+			params = params,
+			onParamsChange = { params = it },
+			onExplode = {
+				scope.launch {
+					triggerExplosion(explosion)
+				}
+			}
+		)
+	}
+}
+
+enum class OrbitType(val id: Int) {
+	CIRCLE(0),
+	ELLIPSE(1),
+	SPIRAL(2)
+}
+
+data class LavaBallParams(
+	val radius: Float = 0.35f,
+	val surfaceDistortion: Float = 0.08f,
+	val edgeSoftness: Float = 0.05f,
+
+	val noiseScale: Float = 3.5f,
+	val noiseSpeed: Float = 0.6f,
+	val rotationSpeed: Float = 0.4f,
+	val pulseStrength: Float = 0.02f,
+	val glowIntensity: Float = 1.2f,
+	val energyLevel: Float = 1f,
+
+	val particleCount: Int = 32,
+	val particleSize: Float = 0.03f,
+	val particleSpeed: Float = 1.2f,
+
+	val orbitType: OrbitType = OrbitType.CIRCLE,
+
+	val explosion: Float = 0f,
+	val explosionPower: Float = 1.5f,
+
+	val centerType: Int = 1,
+
+	val ballColor: Color = Color(0xFF220000),
+	val lavaColor: Color = Color(0xFFFF5A1F),
+	val lavaHighlightColor: Color = Color(0xFFFFD27D)
+)
 
