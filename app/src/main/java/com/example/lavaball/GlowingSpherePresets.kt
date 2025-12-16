@@ -148,6 +148,66 @@ object GlowingSpherePresets {
         glowIntensity = 1.3f,
     )
 
+    val GALACTIC_STORM = GlowingSphereParams(
+        rimColor = Color(0.7f, 0.2f, 1.0f, 1.0f),
+        coreColor = Color(0.3f, 0.1f, 0.5f, 0.6f),
+        liquidColor = Color(0.9f, 0.4f, 1.0f, 0.8f),
+        radius = 0.39f,
+        rimPower = 3.0f,
+        rimThickness = 0.1f,
+        distortionStrength = 0.15f,
+        noiseScale = 4.0f,
+        transparency = 0.5f,
+        flowSpeed = 1.0f,
+        dripStrength = 0.8f,
+        dripSpeed = 1.2f,
+        gravityInfluence = 0.7f,
+        coreMode = 0,  // Particles
+        particleCount = 45f,
+        particleScale = 0.02f,
+        glowIntensity = 1.7f,
+    )
+
+    val SOLAR_FLARE = GlowingSphereParams(
+        rimColor = Color(1.0f, 0.6f, 0.0f, 1.0f),
+        coreColor = Color(1.0f, 0.3f, 0.0f, 0.7f),
+        liquidColor = Color(1.0f, 0.8f, 0.4f, 0.9f),
+        radius = 0.34f,
+        rimPower = 3.8f,
+        rimThickness = 0.09f,
+        distortionStrength = 0.2f,
+        noiseScale = 3.8f,
+        transparency = 0.6f,
+        flowSpeed = 1.5f,
+        dripStrength = 1.1f,
+        dripSpeed = 1.6f,
+        gravityInfluence = 1.2f,
+        coreMode = 1,  // Lava
+        particleCount = 28f,
+        particleScale = 0.018f,
+        glowIntensity = 2.0f,
+    )
+
+    val QUANTUM_REALM = GlowingSphereParams(
+        rimColor = Color(0.4f, 1.0f, 0.9f, 1.0f),
+        coreColor = Color(0.2f, 0.8f, 0.7f, 0.5f),
+        liquidColor = Color(0.6f, 1.0f, 0.8f, 0.7f),
+        radius = 0.35f,
+        rimPower = 2.6f,
+        rimThickness = 0.07f,
+        distortionStrength = 0.1f,
+        noiseScale = 2.2f,
+        transparency = 0.4f,
+        flowSpeed = 0.9f,
+        dripStrength = 0.6f,
+        dripSpeed = 1.0f,
+        gravityInfluence = 0.8f,
+        coreMode = 2,  // Neon
+        particleCount = 40f,
+        particleScale = 0.02f,
+        glowIntensity = 1.9f,
+    )
+
     val all = listOf(
         "Icy Void" to ICY_VOID,
         "Inferno Lava" to INFERNO_LAVA,
@@ -156,6 +216,8 @@ object GlowingSpherePresets {
         "Toxic Slime" to TOXIC_SLIME,
         "Energy Core" to ENERGY_CORE,
         "Liquid Metal" to LIQUID_METAL,
+        "Galactic Storm" to GALACTIC_STORM,
+        "Solar Flare" to SOLAR_FLARE,
+        "Quantum Realm" to QUANTUM_REALM,
     )
 }
-
