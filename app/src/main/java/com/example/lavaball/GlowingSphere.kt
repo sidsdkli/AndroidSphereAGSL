@@ -5,8 +5,20 @@ package com.example.lavaball
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.InfiniteRepeatableSpec
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateTo
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
 
@@ -365,117 +378,146 @@ fun randomGlowingSphereParams(): GlowingSphereParams {
 // UI COMPONENTS
 // ============================================================================
 
+// ============================================================================
+// UI COMPONENTS
+// ============================================================================
+
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 fun GlowingSphereScreen() {
-    var params by remember { mutableStateOf(randomGlowingSphereParams()) }
-    var iTime by remember { mutableStateOf(0f) }
-    var isSheetVisible by remember { mutableStateOf(false) }
-    var currentPresetName by remember { mutableStateOf("Default") }
+	var params by remember { mutableStateOf(randomGlowingSphereParams()) }
+	var iTime by remember { mutableStateOf(0f) }
+	var isSheetVisible by remember { mutableStateOf(false) }
+	var currentPresetName by remember { mutableStateOf("Default") }
+	val originalDistortion by remember(params.distortionStrength, isSheetVisible) {
+		mutableStateOf(params.distortionStrength)
+	}
 
-    // Попытка создать шейдер с обработкой ошибок компиляции
-    val shader = remember {
-        try {
-            RuntimeShader(GLOWING_SPHERE_SHADER)
-        } catch (_: Exception) {
-            // Если компиляция шейдера не удалась — вернём null и покажем fallback
-            null
-        }
-    }
 
-    val previousUniforms = remember { ShaderUniforms() }
+	var isPulsationPressed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        val startTime = withFrameNanos { it }
-        while (true) {
-            withFrameNanos {
-                iTime = (it - startTime).toFloat() / 1_000_000_000
-            }
-        }
-    }
+	// Попытка создать шейдер с обработкой ошибок компиляции
+	val shader = remember {
+		try {
+			RuntimeShader(GLOWING_SPHERE_SHADER)
+		} catch (_: Exception) {
+			// Если компиляция шейдера не удалась — вернём null и покажем fallback
+			null
+		}
+	}
 
-    Column(modifier = Modifier.fillMaxSize()) {
+	val previousUniforms = remember { ShaderUniforms() }
 
-        Box(
-            modifier = Modifier
-	            .fillMaxSize()
-	            .background(Color.Black)
-        ) {
-	        PresetTitleBar(currentPresetName = currentPresetName)
-            // Canvas with shader
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-            ) {
-              // use actual canvas size here (in pixels)
-              val resX = size.width
-              val resY = size.height
+	LaunchedEffect(Unit) {
+		val startTime = withFrameNanos { it }
+		while (true) {
+			withFrameNanos {
+				iTime = (it - startTime).toFloat() / 1_000_000_000
+			}
+		}
+	}
 
-              if (shader == null) {
-                // Fallback: если шейдер не скомпилировался, нарисуем заливку и вернёмся
-                drawRect(color = Color(0xFF101010))
-                return@Canvas
-              }
+	val angleAnimation = rememberInfiniteTransition(label = "RotateSpinnerTransition")
+	val customDistortion by angleAnimation.animateFloat(
+		initialValue = if (isPulsationPressed) 0f else originalDistortion,
+		targetValue = if (isPulsationPressed) 1f else originalDistortion,
+		animationSpec = InfiniteRepeatableSpec(
+			animation = tween(3000, easing = FastOutLinearInEasing),
+			repeatMode = RepeatMode.Reverse
+		),
+		label = ""
+	)
 
-		        val currentUniforms = ShaderUniforms(
-			        iResolution = resX to resY,
-			        iTime = iTime,
-			        rimColor = params.rimColor,
-			        coreColor = params.coreColor,
-			        liquidColor = params.liquidColor,
-			        radius = params.radius,
-			        rimPower = params.rimPower,
-			        rimThickness = params.rimThickness,
-			        distortionStrength = params.distortionStrength,
-			        noiseScale = params.noiseScale,
-			        transparency = params.transparency,
-			        flowSpeed = params.flowSpeed,
-			        dripStrength = params.dripStrength,
-			        dripSpeed = params.dripSpeed,
-			        gravityInfluence = params.gravityInfluence,
-			        coreMode = params.coreMode,
-			        particleCount = params.particleCount,
-			        particleScale = params.particleScale,
-			        glowIntensity = params.glowIntensity
-		        )
+	Column(modifier = Modifier.fillMaxSize()) {
 
-		        updateShaderUniforms(shader, currentUniforms, previousUniforms)
-                drawRect(ShaderBrush(shader))
-            }
+		Box(
+			modifier = Modifier
+				.fillMaxSize()
+				.background(Color.Black)
+		) {
+			PresetTitleBar(currentPresetName = currentPresetName)
+			// Canvas with shader
+			Canvas(
+				modifier = Modifier
+					.fillMaxSize()
+			) {
+				// use actual canvas size here (in pixels)
+				val resX = size.width
+				val resY = size.height
 
-            Row(
-                modifier = Modifier
-	                .align(Alignment.BottomCenter)
-	                .padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Button(
-                    onClick = { isSheetVisible = true },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Настройки")
-                }
+				if (shader == null) {
+					// Fallback: если шейдер не скомпилировался, нарисуем заливку и вернёмся
+					drawRect(color = Color(0xFF101010))
+					return@Canvas
+				}
 
-                PresetSwitcherButton(
-                    onPresetChange = {
-                        params = it
-                        currentPresetName = GlowingSpherePresets.all.entries.find { entry -> entry.value == it }?.key ?: "Unknown"
-                    },
-	                currentPreset = params,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+				val currentUniforms = ShaderUniforms(
+					iResolution = resX to resY,
+					iTime = iTime,
+					rimColor = params.rimColor,
+					coreColor = params.coreColor,
+					liquidColor = params.liquidColor,
+					radius = params.radius,
+					rimPower = params.rimPower,
+					rimThickness = params.rimThickness,
+					distortionStrength = customDistortion,
+					noiseScale = params.noiseScale,
+					transparency = params.transparency,
+					flowSpeed = params.flowSpeed,
+					dripStrength = params.dripStrength,
+					dripSpeed = params.dripSpeed,
+					gravityInfluence = params.gravityInfluence,
+					coreMode = params.coreMode,
+					particleCount = params.particleCount,
+					particleScale = params.particleScale,
+					glowIntensity = params.glowIntensity
+				)
 
-            if (isSheetVisible) {
-                SettingsBottomSheet(
-                    params = params,
-                    onParamsChange = { params = it },
-                    onRandomize = { params = randomGlowingSphereParams() },
-                    onClose = { isSheetVisible = false }
-                )
-            }
-        }
-    }
+				updateShaderUniforms(shader, currentUniforms, previousUniforms)
+				drawRect(ShaderBrush(shader))
+			}
+
+			Row(
+				modifier = Modifier
+					.align(Alignment.BottomCenter)
+					.padding(16.dp),
+				horizontalArrangement = Arrangement.spacedBy(16.dp)
+			) {
+				Button(
+					onClick = { isSheetVisible = true },
+					modifier = Modifier.weight(1f)
+				) {
+					Text("Настройки")
+				}
+
+				// Кнопка для запуска пульсации теперь использует interactionSource
+				Button(
+					onClick = { isPulsationPressed = !isPulsationPressed},
+					modifier = Modifier.weight(1f)
+				) {
+					Text("Пульсация")
+				}
+
+				PresetSwitcherButton(
+					onPresetChange = {
+						params = it
+						currentPresetName = GlowingSpherePresets.all.entries.find { entry -> entry.value == it }?.key ?: "Unknown"
+					},
+					currentPreset = params,
+					modifier = Modifier.weight(1f)
+				)
+			}
+
+			if (isSheetVisible) {
+				SettingsBottomSheet(
+					params = params,
+					onParamsChange = { params = it },
+					onRandomize = { params = randomGlowingSphereParams() },
+					onClose = { isSheetVisible = false }
+				)
+			}
+		}
+	}
 }
 
 @Composable
